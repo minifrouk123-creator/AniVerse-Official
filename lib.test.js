@@ -1,0 +1,21 @@
+const test=require('node:test'),assert=require('node:assert'),crypto=require('crypto');
+const {verifyInit,postbackOk,ipOk,cloudSign,fill,isUrl,safeEq}=require('../src/lib');
+const TOKEN='123456:TEST_TOKEN_abc';
+function mk(token,over={}){const now=Math.floor(Date.now()/1000);
+ const d={auth_date:String(over.auth_date??now),query_id:'AAH',user:JSON.stringify(over.user??{id:99,first_name:'Faruk'})};
+ const s=Object.keys(d).sort().map(k=>k+'='+d[k]).join('\n'),key=crypto.createHmac('sha256','WebAppData').update(token).digest();
+ d.hash=crypto.createHmac('sha256',key).update(s).digest('hex');return new URLSearchParams(d).toString()}
+test('valid initData accepted',()=>assert.equal(verifyInit(mk(TOKEN),TOKEN).id,99));
+test('wrong bot token rejected',()=>assert.equal(verifyInit(mk('999:OTHER'),TOKEN),null));
+test('tampered user rejected',()=>{const p=new URLSearchParams(mk(TOKEN));p.set('user',JSON.stringify({id:1}));assert.equal(verifyInit(p.toString(),TOKEN),null)});
+test('missing hash/empty rejected',()=>{assert.equal(verifyInit('',TOKEN),null);assert.equal(verifyInit('user=%7B%7D',TOKEN),null)});
+test('expired (>24h) rejected',()=>assert.equal(verifyInit(mk(TOKEN,{auth_date:Math.floor(Date.now()/1000)-90000}),TOKEN),null));
+test('future auth_date rejected',()=>assert.equal(verifyInit(mk(TOKEN,{auth_date:Math.floor(Date.now()/1000)+4000}),TOKEN),null));
+test('postback: secret ok / wrong / missing',()=>{const env={AD_POSTBACK_SECRET:'supersecret1'};
+ assert.ok(postbackOk({secret:'supersecret1'},env));assert.ok(!postbackOk({secret:'nope'},env));assert.ok(!postbackOk({},env));assert.ok(!postbackOk({secret:'x'},{}))});
+test('postback: HMAC sig mode',()=>{const env={AD_POSTBACK_SECRET:'supersecret1'},sig=crypto.createHmac('sha256','supersecret1').update('tok').digest('hex');
+ assert.ok(postbackOk({sub_id:'tok',sig},env));assert.ok(!postbackOk({sub_id:'other',sig},env))});
+test('postback: short secret refused',()=>assert.ok(!postbackOk({secret:'abc'},{AD_POSTBACK_SECRET:'abc'})));
+test('IP allowlist',()=>{assert.ok(ipOk('1.2.3.4',{}));assert.ok(ipOk('::ffff:1.2.3.4',{AD_POSTBACK_IPS:'1.2.3.4, 5.6.7.8'}));assert.ok(!ipOk('9.9.9.9',{AD_POSTBACK_IPS:'1.2.3.4'}))});
+test('Cloudinary signature matches official docs example',()=>assert.equal(cloudSign({eager:'w_400,h_300,c_pad|w_260,h_200,c_crop',public_id:'sample_image',timestamp:'1315060510'},'abcd'),'bfd09f95f331f558cbd1320e67aa8d488770583e'));
+test('template fill + url check + safeEq',()=>{assert.equal(fill('{title} E{episode}',{title:'A',episode:3}),'A E3');assert.ok(isUrl('https://a.b/c'));assert.ok(!isUrl('javascript:alert(1)'));assert.ok(!safeEq('a','ab'))});
