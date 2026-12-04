@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AniVerse</title><meta name="description" content="AniVerse anime streaming">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>*{box-sizing:border-box}body{margin:0;background:linear-gradient(#05050f,#0b1030);color:#eee;font-family:system-ui}
+h1{margin:0;padding:14px;font-size:24px;background:linear-gradient(90deg,#7c3aed,#c026d3);-webkit-background-clip:text;color:transparent}
+input,textarea,select{width:100%;padding:10px;margin:4px 0;border-radius:10px;border:1px solid #7c3aed;background:#12122e;color:#fff}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;padding:14px}
+.c{background:#12122e;border-radius:12px;overflow:hidden;box-shadow:0 0 12px #7c3aed55;cursor:pointer}.c img{width:100%;aspect-ratio:2/3;object-fit:cover;background:#222}.c p{margin:6px;font-size:13px}
+button{background:#7c3aed;color:#fff;border:0;padding:10px 14px;border-radius:10px;margin:3px}.w{padding:0 14px 14px}video{width:100%;border-radius:12px}
+fieldset{border:1px solid #7c3aed55;border-radius:10px;margin:12px 0}.r{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #222;padding:4px 0}</style></head><body>
+<div id="PUB"><h1>AniVerse</h1><div class="w"><input id="s" placeholder="Search anime..."><div id="cats"></div>
+<button onclick="list()">Home</button><button onclick="mine()">My Watchlist</button><button onclick="prof()">Profile / Referral</button></div>
+<div class="w" id="d"></div><div class="g" id="g"></div></div>
+<div id="ADM" hidden style="padding:14px"><h1>AniVerse Admin</h1>
+<div id="L"><input id="u" placeholder="username"><input id="pw" type="password" placeholder="password"><button onclick="alogin()">Login</button></div>
+<div id="A" hidden><pre id="st"></pre><button onclick="selftest()">Run self-test</button><pre id="stt"></pre>
+<fieldset><legend id="fl">Add Anime</legend><form id="fa"><input type="hidden" name="cats_set" value="1"><input name="title" placeholder="Title" required><input name="alt_title" placeholder="Alt title"><textarea name="description" placeholder="Description"></textarea>
+<input name="year" placeholder="Year"><input name="language" placeholder="Language"><input name="subtitle" placeholder="Subtitle"><select name="status"><option>ongoing</option><option>completed</option></select>Poster<input type="file" name="poster" accept="image/*">Banner<input type="file" name="banner" accept="image/*">
+<select name="categories" multiple id="cat"></select><select name="published"><option value="true">Publish</option><option value="false">Draft</option></select><button>Save Anime</button><button type="button" onclick="resetA()">New</button></form></fieldset>
+<fieldset><legend>Anime list</legend><div id="al"></div></fieldset>
+<fieldset><legend id="el">Add Episode</legend><form id="fe"><select name="anime_id" id="an"></select><input name="number" placeholder="Episode no" required><input name="title" placeholder="Title">
+<input name="ads_required" value="4" placeholder="Ads required (0 = free)"><input name="url" placeholder="Video URL (authorized)"><input name="tg_file_id" placeholder="Telegram file_id (optional)">Or upload<input type="file" name="video" accept="video/*"><select name="published"><option value="true">Published</option><option value="false">Hidden</option></select><button>Save Episode</button><button type="button" onclick="resetE()">New</button></form><div id="eps"></div></fieldset>
+<fieldset><legend>Categories</legend><div id="cl"></div><input id="nc" placeholder="New category"><button onclick="addCat()">Add</button></fieldset>
+<fieldset><legend>Website Settings</legend><form id="fs"><input name="site_name" placeholder="Website name"><input name="theme_color" placeholder="Theme color e.g. #7c3aed"><input name="seo_title" placeholder="SEO title"><input name="seo_description" placeholder="SEO description">Logo<input type="file" name="logo" accept="image/*">Homepage banner<input type="file" name="home_banner" accept="image/*"><select name="maintenance"><option value="false">Maintenance OFF</option><option value="true">Maintenance ON</option></select><input name="maintenance_text" placeholder="Maintenance message"><button>Save Settings</button></form></fieldset>
+<fieldset><legend>Ads (postback: /api/ads/postback?sub_id={sub_id}&amp;secret=YOUR_SECRET)</legend><pre id="ast"></pre><div id="ads"></div><input id="an2" placeholder="Name"><input id="au" placeholder="Ad URL"><button onclick="addAd()">Add Ad</button></fieldset>
+<fieldset><legend>Telegram</legend><input id="ch" placeholder="@channel or -100..."><input id="wt" placeholder="Welcome message"><textarea id="t1" placeholder="Anime announcement. Use {title} {description}"></textarea><textarea id="t2" placeholder="Episode announcement. Use {title} {episode}"></textarea>
+<select id="tan"><option value="true">Auto announcements ON</option><option value="false">OFF</option></select><button onclick="tgs()">Save</button><button onclick="tgt()">Send test message</button></fieldset>
+<fieldset><legend>Users</legend><input id="uq" placeholder="Search users" oninput="init()"><div id="us"></div></fieldset>
+<fieldset><legend>Change password</legend><input id="op" type="password" placeholder="Old password"><input id="np" type="password" placeholder="New password (10+ chars)"><button onclick="cpw()">Change</button></fieldset></div></div>
+<script>
+const isA=location.pathname.startsWith('/admin');PUB.hidden=isA;ADM.hidden=!isA;
+if(!isA){const tg=window.Telegram?.WebApp;let T=localStorage.t,l=0,me=null,CUR=null;const H=()=>({'Content-Type':'application/json',Authorization:'Bearer '+T});
+window.login=async()=>{if(tg?.initData){const r=await fetch('/api/auth/telegram',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,ref:new URLSearchParams(location.search).get('ref')})});if(r.ok){const j=await r.json();T=j.token;me=j.user;localStorage.t=T}}};
+window.list=async(q='',c='')=>{d.innerHTML='';const a=await (await fetch('/api/anime?q='+encodeURIComponent(q)+(c?'&category='+c:''))).json();g.innerHTML=a.length?a.map(x=>`<div class=c onclick=show(${x.id})><img src="${x.poster||''}"><p>${x.title}</p></div>`).join(''):'<p>No anime yet.</p>'};
+window.mine=async()=>{if(!T)return d.innerHTML='Telegram Mini App theke kholun.';const a=await (await fetch('/api/watchlist',{headers:H()})).json();d.innerHTML='';g.innerHTML=a.map(x=>`<div class=c onclick=show(${x.id})><img src="${x.poster||''}"><p>${x.title}</p></div>`).join('')||'<p>Empty.</p>'};
+window.prof=async()=>{if(!me)return d.innerHTML='Telegram Mini App theke kholun.';const c=await (await fetch('/api/config')).json();d.innerHTML=`<h3>${me.name}</h3><p>Referral link:</p><input readonly value="https://t.me/${c.bot}?start=ref_${me.id}">`;g.innerHTML=''};
+window.show=async id=>{CUR=id;const a=await (await fetch('/api/anime/'+id)).json();d.innerHTML=`<h2>${a.title}</h2><p>${a.description||''}</p><p>${a.year||''} ${a.status||''} ${a.language||''} | Views ${a.views}</p><button onclick=wl(${id})>+ Watchlist</button><br>`+a.episodes.map(e=>`<button onclick=play(${e.id})>Ep ${e.number}</button>`).join('')+'<div id=p></div>';g.innerHTML='';scrollTo(0,0)};
+window.wl=async id=>{if(!T)return alert('Login dorkar');await fetch('/api/watchlist/'+id,{method:'POST',headers:H()});alert('Added')};
+window.play=async ep=>{if(!T){p.innerHTML='Telegram Mini App theke kholun (login dorkar).';return}
+const s=await (await fetch(`/api/episodes/${ep}/status`,{headers:H()})).json();
+if(!s.ok){p.innerHTML=`<p>Unlock: ${s.done}/${s.need}</p><button onclick=ad(${ep})>Watch Ad</button><button onclick=play(${ep})>Refresh</button>`;return}
+const v=await (await fetch(`/api/episodes/${ep}/source`,{headers:H()})).json();p.innerHTML=v[0]?`<video controls playsinline src="${v[0].url}"></video>`:'No video';
+const el=p.querySelector('video');if(el)el.ontimeupdate=()=>{if(Date.now()-l>15000){l=Date.now();fetch('/api/progress',{method:'POST',headers:H(),body:JSON.stringify({episode:ep,position:el.currentTime})})}}};
+window.ad=async ep=>{const r=await (await fetch(`/api/episodes/${ep}/ad/start`,{method:'POST',headers:H()})).json();if(r.url)tg?tg.openLink(r.url):window.open(r.url)};
+s.oninput=e=>list(e.target.value);
+fetch('/api/categories').then(r=>r.json()).then(a=>cats.innerHTML=a.map(c=>`<button onclick="list('',${c.id})">${c.name}</button>`).join(''));
+fetch('/api/settings').then(r=>r.json()).then(S=>{const h1=document.querySelector('#PUB h1');if(S.site_name){document.title=S.seo_title||S.site_name;h1.textContent=S.site_name}if(S.seo_description)document.querySelector('meta[name=description]').setAttribute('content',S.seo_description);if(S.theme_color)document.documentElement.style.setProperty('--tc',S.theme_color);if(S.logo)h1.innerHTML='<img src="'+S.logo+'" style="height:32px">';if(S.home_banner)d.insertAdjacentHTML('beforebegin','<img src="'+S.home_banner+'" style="width:100%">');if(S.maintenance==='true'){PUB.innerHTML='<h1>'+(S.site_name||'AniVerse')+'</h1><p style="padding:14px">'+(S.maintenance_text||'Under maintenance. Please come back soon.')+'</p>';return}login().then(()=>list())});
+}else{let AT=localStorage.at,EA=null,EE=null;const J={'Content-Type':'application/json'},AH=()=>({Authorization:'Bearer '+AT}),api=(p,o={})=>fetch('/api/admin'+p,{...o,headers:{...(o.body instanceof FormData?{}:J),...AH()}}).then(r=>r.json());
+const js=o=>JSON.stringify(o),err=r=>r&&r.error?(alert(r.error),1):0;
+window.alogin=async()=>{const r=await fetch('/api/admin/login',{method:'POST',headers:J,body:js({username:u.value,password:pw.value})});if(!r.ok)return alert('Wrong login');AT=(await r.json()).token;localStorage.at=AT;init()};
+window.init=async()=>{if(!AT)return;const s=await api('/stats');if(s.error){localStorage.removeItem('at');AT=null;return}L.hidden=true;A.hidden=false;
+ st.textContent=`Users ${s.users} | Anime ${s.anime} | Episodes ${s.episodes} | Views ${s.views} | Unlocks ${s.unlocks}\nRecent: ${s.recent_users.map(x=>x.name).join(', ')}`;ast.textContent=s.verified_ads.map(x=>x.name+': '+x.n+' verified').join('\n');
+ const cs=await (await fetch('/api/categories')).json();cat.innerHTML=cs.map(c=>`<option value=${c.id}>${c.name}</option>`).join('');
+ cl.innerHTML=cs.map(c=>`<div class=r>${c.name}<span><button onclick="renCat(${c.id},'${c.name.replace(/'/g,'')}')">Rename</button><button onclick="delCat(${c.id})">Delete</button></span></div>`).join('');
+ const a=await api('/anime');an.innerHTML=a.map(x=>`<option value=${x.id}>${x.title}</option>`).join('');
+ al.innerHTML=a.map(x=>`<div class=r>${x.title} (${x.eps} ep)${x.published?'':' [draft]'}<span><button onclick="editA(${x.id})">Edit</button><button onclick="pub(${x.id},${!x.published})">${x.published?'Hide':'Publish'}</button><button onclick="del(${x.id})">Del</button></span></div>`).join('');
+ ads.innerHTML=(await api('/ads')).map(x=>`<div class=r>${x.name} ${x.enabled?'ON':'OFF'}<span><button onclick="api('/ads/${x.id}/toggle',{method:'POST'}).then(init)">Toggle</button><button onclick="api('/ads/${x.id}',{method:'DELETE'}).then(init)">Del</button></span></div>`).join('');
+ us.innerHTML=(await api('/users?q='+encodeURIComponent(uq.value))).map(x=>`<div class=r>${x.name} (watched ${x.watched}, refs ${x.refs}) ${x.blocked?'[blocked]':''}<button onclick="api('/users/${x.id}/block',{method:'POST',body:js({blocked:${!x.blocked}})}).then(init)">${x.blocked?'Unblock':'Block'}</button></div>`).join('');
+ const S=await api('/settings');for(const k in S)if(fs[k]&&fs[k].type!=='file')fs[k].value=S[k];
+ const T=await api('/telegram');ch.value=T.channel_id||'';wt.value=T.welcome_text||'';t1.value=T.announce_template||'';t2.value=T.episode_template||'';tan.value=String(!!T.announce)};
+window.resetA=()=>{EA=null;fa.reset();fl.textContent='Add Anime'};window.resetE=()=>{EE=null;fe.reset();el.textContent='Add Episode'};
+window.editA=async id=>{const a=await api('/anime/'+id);EA=id;fl.textContent='Edit: '+a.title;for(const k of['title','alt_title','description','year','language','subtitle','status'])fa[k].value=a[k]||'';fa.published.value=String(a.published);
+ [...cat.options].forEach(o=>o.selected=a.cats.includes(+o.value));an.value=id;eps.innerHTML=a.episodes.map(e=>`<div class=r>Ep ${e.number} ${e.title||''} (ads ${e.ads_required})<span><button onclick='editE(${JSON.stringify(e).replace(/'/g,"")})'>Edit</button><button onclick="annE(${e.id})">Announce</button><button onclick="delE(${e.id})">Del</button></span></div>`).join('');scrollTo(0,0)};
+window.editE=e=>{EE=e.id;el.textContent='Edit Episode '+e.number;fe.anime_id.value=e.anime_id;fe.number.value=e.number;fe.title.value=e.title||'';fe.ads_required.value=e.ads_required;fe.url.value=e.url||'';fe.tg_file_id.value=e.tg_file_id||'';fe.published.value=String(e.published)};
+window.delE=async id=>{if(confirm('Delete episode?')){await api('/episodes/'+id,{method:'DELETE'});EA?editA(EA):init()}};
+window.annE=async id=>{const r=await api('/episodes/'+id+'/announce',{method:'POST'});alert(r.error||(r.sent?'Sent':'Skipped (set channel/bot)'))};
+window.pub=(id,v)=>api('/anime/'+id+'/publish',{method:'POST',body:js({published:v})}).then(init);
+window.del=id=>confirm('Delete anime and its episodes?')&&api('/anime/'+id,{method:'DELETE'}).then(init);
+window.addCat=()=>api('/categories',{method:'POST',body:js({name:nc.value})}).then(()=>{nc.value='';init()});
+window.renCat=(id,n)=>{const x=prompt('New name',n);x&&api('/categories/'+id,{method:'PUT',body:js({name:x})}).then(init)};
+window.delCat=id=>confirm('Delete category?')&&api('/categories/'+id,{method:'DELETE'}).then(init);
+fa.onsubmit=async e=>{e.preventDefault();const f=new FormData(fa);f.delete('categories');[...cat.selectedOptions].forEach(o=>f.append('categories',o.value));const r=await api(EA?'/anime/'+EA:'/anime',{method:EA?'PUT':'POST',body:f});if(err(r))return;alert('Saved');EA?editA(EA):resetA();init()};
+fe.onsubmit=async e=>{e.preventDefault();const r=await api(EE?'/episodes/'+EE:'/episodes',{method:EE?'PUT':'POST',body:new FormData(fe)});if(err(r))return;alert('Saved');const a=fe.anime_id.value;resetE();fe.anime_id.value=a;editA(+a);init()};
+fs.onsubmit=async e=>{e.preventDefault();const r=await api('/settings',{method:'PUT',body:new FormData(fs)});if(!err(r))alert('Saved')};
+window.addAd=()=>api('/ads',{method:'POST',body:js({name:an2.value,url:au.value})}).then(r=>err(r)||init());
+window.tgs=()=>api('/telegram',{method:'POST',body:js({channel_id:ch.value,announce:tan.value==='true',welcome_text:wt.value,announce_template:t1.value,episode_template:t2.value})}).then(r=>err(r)||alert('Saved'));
+window.tgt=()=>api('/telegram/test',{method:'POST'}).then(r=>alert(r.error||'Test sent'));
+window.selftest=async()=>{stt.textContent='...';const r=await api('/selftest');stt.textContent=r.map(x=>(x.ok?'OK   ':'FAIL ')+x.check+(x.detail?' - '+x.detail:'')).join('\n')};
+window.cpw=()=>api('/password',{method:'POST',body:js({old:op.value,new:np.value})}).then(r=>alert(r.error||'Password changed'));
+init();}
+</script></body></html>
