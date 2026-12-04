@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: aniverse
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aniverse-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AD_POSTBACK_SECRET
+        generateValue: true
+      - key: BOT_USERNAME
+        value: anniverseworldbot
+      - key: ADMIN_USER
+        sync: false
+      - key: ADMIN_PASS
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+databases:
+  - name: aniverse-db
+    plan: free
